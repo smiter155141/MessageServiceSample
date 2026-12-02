@@ -1,0 +1,130 @@
+
+services:
+  # PHP-FPM：執行 Laravel、Artisan 與 Composer。
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      args:
+        # 使用主機使用者的 UID/GID，避免 Bind Mount 檔案權限問題。
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    container_name: mss-php
+    working_dir: /var/www/html
+    volumes:
+      # Laravel 專案目錄。
+      - ./src:/var/www/html
+    restart: unless-stopped
+    networks:
+      - mss-network
+
+  # Queue Worker：負責非同步發送訊息。
+  queue-worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    container_name: mss-queue-worker
+    working_dir: /var/www/html
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --sleep=1
+      - --timeout=60
+      - --tries=3
+      - --max-time=3600
+      - --no-interaction
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 75s
+    volumes:
+      - ./src:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mss-network
+
+  # Nginx：接收 HTTP 請求並轉交 PHP-FPM。
+  nginx:
+    image: nginx:alpine
+    container_name: mss-nginx
+    ports:
+      - "8084:80"
+    volumes:
+      # Nginx 僅需讀取 Laravel 專案，不需要修改檔案。
+      - ./src:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - php
+    restart: unless-stopped
+    networks:
+      - mss-network
+
+  # MySQL：儲存 API Client、訊息、目的地及發送紀錄。
+  mysql:
+    image: mysql:8.4
+    container_name: mss-mysql
+    environment:
+      TZ: Asia/Taipei
+      MYSQL_DATABASE: ${DB_DATABASE:?請設定 DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME:?請設定 DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?請設定 DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?請設定 DB_ROOT_PASSWORD}
+    ports:
+      - "3310:3306"
+    volumes:
+      # 使用 Docker Volume 保存資料，避免容器重建時遺失資料。
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - mss-network
+
+  # Redis：提供 Laravel Queue 與 Cache 使用。
+  redis:
+    image: redis:7-alpine
+    container_name: mss-redis
+    ports:
+      - "6383:6379"
+    volumes:
+      # 啟用 AOF，並保存 Redis 資料。
+      - redis-data:/data
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - mss-network
+
+# MSS 專用 Docker Network。
+networks:
+  mss-network:
+    driver: bridge
+
+# 持久化資料 Volume。
+volumes:
+  mysql-data:
+  redis-data:
