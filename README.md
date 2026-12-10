@@ -1,6 +1,6 @@
 # MessagingServiceSample
 
-MessagingServiceSample 是以 Laravel 12、PHP 8.4 與 Redis 建立的多平台訊息派送服務。
+MessagingServiceSample 是以 Laravel 13、PHP 8.5 與 Redis 建立的多平台訊息派送服務。
 
 來源系統透過 API 提交通知，由服務依派送群組、環境與端點設定建立派送任務，再由 Queue Worker 發送至外部平台。目前支援 Discord Bot 與 Google Chat Incoming Webhook(因為需企業帳號所以未測試)。
 
@@ -12,7 +12,7 @@ MessagingServiceSample 是以 Laravel 12、PHP 8.4 與 Redis 建立的多平台�
 | --- | --- |
 | 專案路徑 | `~/Workspace/MessagingServiceSample` |
 | Laravel 專案路徑 | `src/` |
-| PHP | 8.4 |
+| PHP | 8.5 |
 | Laravel | 12 |
 | MySQL | 8.4 |
 | Redis | 7 |
