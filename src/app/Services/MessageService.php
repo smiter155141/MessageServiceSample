@@ -6,6 +6,7 @@ use App\Enums\DeliveryTaskStatus;
 use App\Enums\MessagePriority;
 use App\Enums\MessageStatus;
 use App\Enums\MessageType;
+use App\Jobs\ProcessMessageJob;
 use App\Models\DeliveryEndpoint;
 use App\Models\DeliveryGroup;
 use App\Models\Message;
@@ -22,7 +23,7 @@ class MessageService
     /**
      * 建立訊息及對應的派送任務。
      *
-     * 此方法只建立資料，不會執行實際派送。
+     * 資料庫交易提交後，自動派發訊息處理 Job。
      *
      * @throws ValidationException
      */
@@ -124,6 +125,9 @@ class MessageService
                     $task->save();
                 }
             }
+
+            // 確保 Message 與 DeliveryTask 提交後才開始派送。
+            ProcessMessageJob::dispatch($message->id)->afterCommit();
 
             return $message;
         });
