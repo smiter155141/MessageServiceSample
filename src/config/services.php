@@ -35,4 +35,33 @@ return [
         ],
     ],
 
+    'mss' => [
+        'endpoint_credential_profiles' => [
+            'discord_default' => [
+                'name' => 'Discord Default',
+                'provider' => 'discord',
+                'credentials' => [
+                    'bot_token' => env('MSS_DISCORD_DEFAULT_BOT_TOKEN'),
+                    'channel_id' => env('MSS_DISCORD_DEFAULT_CHANNEL_ID'),
+                ],
+            ],
+
+            'google_chat_default' => [
+                'name' => 'Google Chat Default',
+                'provider' => 'google_chat',
+                'credentials' => [
+                    'webhook_url' => env('MSS_GOOGLE_CHAT_DEFAULT_WEBHOOK_URL'),
+                ],
+            ],
+
+            'line_default' => [
+                'name' => 'LINE Default',
+                'provider' => 'line',
+                'credentials' => [
+                    'channel_access_token' => env('MSS_LINE_DEFAULT_CHANNEL_ACCESS_TOKEN'),
+                    'channel_secret' => env('MSS_LINE_DEFAULT_CHANNEL_SECRET'),
+                ],
+            ],
+        ],
+    ],
 ];
