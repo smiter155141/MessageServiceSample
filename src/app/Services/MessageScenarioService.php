@@ -105,14 +105,28 @@ class MessageScenarioService
      */
     private function generateEmojiText(): string
     {
-        return implode("\n", [
+        $prefix = implode("\n", [
             '這是一段包含 Emoji 的測試訊息。',
             '表情符號：😀 😁 😂 🤣 😊',
-            '手勢符號：👍 👏 🙌 👨‍👩‍👧‍👦',
+            '手勢符號：👍 👏 🙌 ',
+        ]);
+
+        $familyEmoji = '👨‍👩‍👧‍👦';
+
+        $suffix = implode("\n", [
+            '',
             '旗幟符號：🇹🇼 🇯🇵 🇺🇸',
             '特殊符號：❤️ ❤️‍🔥 ⭐ 🌈',
             '測試目的：避免分割時破壞 Emoji 字元。',
         ]);
+
+        // 讓家庭 Emoji 從第 996 個 Code Point 開始。
+        $paddingLength = 995 - mb_strlen($prefix);
+
+        return $this->generateChineseText($paddingLength)
+            . $prefix
+            . $familyEmoji
+            . $suffix;
     }
 
     /**

@@ -27,7 +27,7 @@ class DeliveryEndpointCredentialService
             ],
             DeliveryProvider::LINE => [
                 'channel_access_token',
-                'channel_secret',
+                'recipient_id',
             ],
         };
     }

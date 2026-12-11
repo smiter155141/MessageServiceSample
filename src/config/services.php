@@ -59,7 +59,7 @@ return [
                 'provider' => 'line',
                 'credentials' => [
                     'channel_access_token' => env('MSS_LINE_DEFAULT_CHANNEL_ACCESS_TOKEN'),
-                    'channel_secret' => env('MSS_LINE_DEFAULT_CHANNEL_SECRET'),
+                    'recipient_id' => env('MSS_LINE_DEFAULT_RECIPIENT_ID'),
                 ],
             ],
         ],
