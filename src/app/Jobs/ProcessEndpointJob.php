@@ -146,32 +146,64 @@ class ProcessEndpointJob implements ShouldQueue
                     continue;
                 }
 
-                // 遇到失敗、處理中或取消的 Sequence，
+                // 遇到處理中或取消的 Sequence，
                 // 不允許後續 Sequence 越過它。
-                if ($task->status !== DeliveryTaskStatus::Pending) {
+                if (
+                    $task->status === DeliveryTaskStatus::Processing ||
+                    $task->status === DeliveryTaskStatus::Cancelled
+                ) {
+                    break;
+                }
+
+                // 只允許 Pending 或符合重試條件的 Failed。
+                if (
+                    $task->status !== DeliveryTaskStatus::Pending &&
+                    $task->status !== DeliveryTaskStatus::Failed
+                ) {
                     break;
                 }
 
                 // 先透過資料庫鎖定並領取 Task。
                 // 此階段不增加 attempt_count，也不建立 Attempt。
-                $claimedTask = DB::transaction(function () use ($task): ?DeliveryTask {
+                $claim = DB::transaction(function () use ($task): ?array {
                     $lockedTask = DeliveryTask::query()
                         ->lockForUpdate()
                         ->findOrFail($task->id);
 
-                    if ($lockedTask->status !== DeliveryTaskStatus::Pending) {
+                    $isPending = $lockedTask->status === DeliveryTaskStatus::Pending;
+
+                    // Failed Task 必須符合重試條件。
+                    $isRetryable = $lockedTask->status === DeliveryTaskStatus::Failed
+                        && $lockedTask->attempt_count < $lockedTask->max_attempts
+                        && $lockedTask->next_retry_at !== null
+                        && $lockedTask->next_retry_at->lte(now());
+
+                    if (! $isPending && ! $isRetryable) {
                         return null;
                     }
+
+                    // 保留原始狀態，供頻率限制未通過時恢復。
+                    $originalStatus = $lockedTask->status;
 
                     $lockedTask->status = DeliveryTaskStatus::Processing;
                     $lockedTask->save();
 
-                    return $lockedTask;
+                    return [
+                        'task' => $lockedTask,
+                        'original_status' => $originalStatus,
+                    ];
                 });
 
-                if ($claimedTask === null) {
-                    continue;
+                if ($claim === null) {
+                    // 無法領取目前 Sequence，不允許後續任務越過。
+                    break;
                 }
+
+                /** @var DeliveryTask $claimedTask */
+                $claimedTask = $claim['task'];
+
+                /** @var DeliveryTaskStatus $originalStatus */
+                $originalStatus = $claim['original_status'];
 
                 // Endpoint + Group 獨立頻率限制。
                 $rateLimitKey = sprintf(
@@ -183,21 +215,24 @@ class ProcessEndpointJob implements ShouldQueue
                 $allowed = RateLimiter::attempt(
                     $rateLimitKey,
                     $endpoint->rate_limit_count,
-                    fn (): bool => true,
+                    fn(): bool => true,
                     $endpoint->rate_limit_seconds,
                 );
 
                 if (! $allowed) {
                     // 尚未取得頻率名額，不算一次派送嘗試。
-                    // 恢復 Pending，不增加 attempt_count，
+                    // 恢復原本狀態，不增加 attempt_count，
                     // 也不建立 DeliveryAttempt。
-                    DB::transaction(function () use ($claimedTask): void {
+                    DB::transaction(function () use (
+                        $claimedTask,
+                        $originalStatus,
+                    ): void {
                         $lockedTask = DeliveryTask::query()
                             ->lockForUpdate()
                             ->findOrFail($claimedTask->id);
 
                         if ($lockedTask->status === DeliveryTaskStatus::Processing) {
-                            $lockedTask->status = DeliveryTaskStatus::Pending;
+                            $lockedTask->status = $originalStatus;
                             $lockedTask->save();
                         }
                     });
@@ -219,13 +254,19 @@ class ProcessEndpointJob implements ShouldQueue
                         );
                     }
 
+                    $startedAt = now();
+
                     $lockedTask->attempt_count++;
-                    $lockedTask->last_attempt_at = now();
+                    $lockedTask->last_attempt_at = $startedAt;
+
+                    // 已正式開始嘗試，清除上一輪的重試時間。
+                    $lockedTask->next_retry_at = null;
+
                     $lockedTask->save();
 
                     $attempt = new DeliveryAttempt([
                         'attempt_no' => $lockedTask->attempt_count,
-                        'started_at' => now(),
+                        'started_at' => $startedAt,
                     ]);
 
                     $lockedTask->deliveryAttempts()->save($attempt);
@@ -270,6 +311,8 @@ class ProcessEndpointJob implements ShouldQueue
                         ->lockForUpdate()
                         ->findOrFail($attempt->id);
 
+                    $finishedAt = now();
+
                     $lockedAttempt->status = $result->success
                         ? DeliveryAttemptStatus::Success
                         : DeliveryAttemptStatus::Failed;
@@ -278,7 +321,7 @@ class ProcessEndpointJob implements ShouldQueue
                     $lockedAttempt->error_code = $result->errorCode;
                     $lockedAttempt->error_message = $result->errorMessage;
                     $lockedAttempt->response = $result->response;
-                    $lockedAttempt->finished_at = now();
+                    $lockedAttempt->finished_at = $finishedAt;
                     $lockedAttempt->save();
 
                     $lockedTask->status = $result->success
@@ -290,7 +333,16 @@ class ProcessEndpointJob implements ShouldQueue
                     $lockedTask->last_error_message = $result->errorMessage;
 
                     if ($result->success) {
-                        $lockedTask->sent_at = now();
+                        $lockedTask->sent_at = $finishedAt;
+
+                        // 成功後不再需要安排重試。
+                        $lockedTask->next_retry_at = null;
+                    } elseif ($lockedTask->attempt_count < $lockedTask->max_attempts) {
+                        // 尚未達最大嘗試次數，安排 5 分鐘後重試。
+                        $lockedTask->next_retry_at = $finishedAt->copy()->addMinutes(5);
+                    } else {
+                        // 已達最大嘗試次數，不再安排重試。
+                        $lockedTask->next_retry_at = null;
                     }
 
                     $lockedTask->save();

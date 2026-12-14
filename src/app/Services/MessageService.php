@@ -129,8 +129,11 @@ class MessageService
                 }
             }
 
-            // 確保 Message 與 DeliveryTask 提交後才開始派送。
-            ProcessMessageJob::dispatch($message->id)->afterCommit();
+            // 非預定訊息才在交易提交後立即派送。
+            // 預定訊息交由補償排程於指定時間派送。
+            if ($scheduledAt === null) {
+                ProcessMessageJob::dispatch($message->id)->afterCommit();
+            }
 
             return $message;
         });
