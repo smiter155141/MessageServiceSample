@@ -26,6 +26,7 @@ class Message extends Model
     protected $fillable = [
         'system_id',
         'delivery_group_id',
+        'requested_delivery_group_uuid',
         'environment',
         'message_type',
         'priority',

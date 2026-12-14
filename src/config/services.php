@@ -63,5 +63,10 @@ return [
                 ],
             ],
         ],
+        'failure_groups' => [
+            'development' => env('MSS_FAILURE_GROUP_DEVELOPMENT'),
+            'testing' => env('MSS_FAILURE_GROUP_TESTING'),
+            'production' => env('MSS_FAILURE_GROUP_PRODUCTION'),
+        ],
     ],
 ];

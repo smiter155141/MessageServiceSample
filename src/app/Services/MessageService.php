@@ -34,6 +34,7 @@ class MessageService
         MessageType $messageType = MessageType::User,
         MessagePriority $priority = MessagePriority::Normal,
         ?\DateTimeInterface $scheduledAt = null,
+        ?string $requestedDeliveryGroupUuid = null,
     ): Message {
         if (! $system->is_enabled) {
             throw ValidationException::withMessages([
@@ -60,6 +61,7 @@ class MessageService
             $messageType,
             $priority,
             $scheduledAt,
+            $requestedDeliveryGroupUuid,
         ): Message {
             $groupEndpoints = $deliveryGroup
                 ->groupEndpoints()
@@ -89,6 +91,7 @@ class MessageService
             $message = new Message([
                 'system_id' => $system->id,
                 'delivery_group_id' => $deliveryGroup->id,
+                'requested_delivery_group_uuid' => $requestedDeliveryGroupUuid,
                 'environment' => $system->environment,
                 'message_type' => $messageType,
                 'priority' => $priority,
