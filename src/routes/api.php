@@ -3,6 +3,7 @@
 use App\Enums\MiddlewareAlias;
 use App\Http\Controllers\Api\DeliveryEndpointController;
 use App\Http\Controllers\Api\DeliveryGroupController;
+use App\Http\Controllers\Api\DeliveryGroupEndpointController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\SystemCredentialController;
@@ -49,6 +50,15 @@ Route::prefix('delivery-groups')
 
         Route::patch('/{uuid}/disable', 'disable');
         Route::patch('/{uuid}/enable', 'enable');
+    });
+
+// Delivery Group Endpoints 關聯管理 API。
+Route::prefix('delivery-groups/{groupUuid}/endpoints')
+    ->controller(DeliveryGroupEndpointController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::delete('/{endpointUuid}', 'destroy');
     });
 
 // Delivery Endpoints 管理 API。
