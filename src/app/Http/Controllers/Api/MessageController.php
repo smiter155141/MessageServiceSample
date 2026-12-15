@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\MessagePriority;
 use App\Enums\MessageType;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MessageIndexRequest;
 use App\Http\Requests\StoreMessageRequest;
 use App\Models\DeliveryGroup;
 use App\Models\Message;
@@ -18,6 +19,192 @@ class MessageController extends Controller
         private readonly MessageService $messageService,
     ) {}
 
+    /**
+     * 查詢訊息列表。
+     *
+     * 支援依照訊息狀態、類型、優先權、傳送群組及建立日期篩選。
+     * 預設依建立時間由新到舊排序。
+     */
+    public function index(MessageIndexRequest $request)
+    {
+        $data = $request->validated();
+
+        $query = Message::query()
+            ->with([
+                'system:id,uuid,code,name,environment',
+                'deliveryGroup:id,uuid,code,name',
+            ]);
+
+        // 依照訊息狀態篩選。
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+
+        // 依照訊息類型篩選。
+        if (! empty($data['message_type'])) {
+            $query->where('message_type', $data['message_type']);
+        }
+
+        // 依照訊息優先權篩選。
+        if (! empty($data['priority'])) {
+            $query->where('priority', $data['priority']);
+        }
+
+        // 依照實際使用的傳送群組 UUID 篩選。
+        if (! empty($data['delivery_group_uuid'])) {
+            $query->whereHas('deliveryGroup', function ($groupQuery) use ($data) {
+                $groupQuery->where('uuid', $data['delivery_group_uuid']);
+            });
+        }
+
+        // 篩選建立日期起始時間。
+        if (! empty($data['created_from'])) {
+            $query->whereDate('created_at', '>=', $data['created_from']);
+        }
+
+        // 篩選建立日期結束時間。
+        if (! empty($data['created_to'])) {
+            $query->whereDate('created_at', '<=', $data['created_to']);
+        }
+
+        // 預設每頁 20 筆，最多 100 筆。
+        $perPage = $data['per_page'] ?? 20;
+
+        $messages = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        // 整理列表回傳欄位，避免直接回傳完整 Model。
+        $messages->through(function (Message $message) {
+            return [
+                'uuid' => $message->uuid,
+                'system' => [
+                    'uuid' => $message->system->uuid,
+                    'code' => $message->system->code,
+                    'name' => $message->system->name,
+                    'environment' => $message->system->environment->value,
+                ],
+                'delivery_group' => [
+                    'uuid' => $message->deliveryGroup->uuid,
+                    'code' => $message->deliveryGroup->code,
+                    'name' => $message->deliveryGroup->name,
+                ],
+                'requested_delivery_group_uuid' => $message->requested_delivery_group_uuid,
+                'environment' => $message->environment->value,
+                'message_type' => $message->message_type->value,
+                'priority' => $message->priority->value,
+                'status' => $message->status->value,
+                'scheduled_at' => $message->scheduled_at,
+                'completed_at' => $message->completed_at,
+                'created_at' => $message->created_at,
+            ];
+        });
+
+        return response()->json(
+            $messages,
+            200,
+            [],
+            JSON_UNESCAPED_UNICODE,
+        );
+    }
+
+    /**
+     * 查詢單筆訊息詳細資料。
+     */
+    public function show(string $uuid)
+    {
+        $message = Message::query()
+            ->with([
+                'system:id,uuid,code,name,description,environment,is_enabled',
+                'deliveryGroup:id,uuid,code,name,description,enabled',
+            ])
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        return response()->json([
+            'data' => [
+                'uuid' => $message->uuid,
+                'system' => [
+                    'uuid' => $message->system->uuid,
+                    'code' => $message->system->code,
+                    'name' => $message->system->name,
+                    'environment' => $message->system->environment->value,
+                    'is_enabled' => $message->system->is_enabled,
+                ],
+                'requested_delivery_group_uuid' => $message->requested_delivery_group_uuid,
+                'delivery_group' => [
+                    'uuid' => $message->deliveryGroup->uuid,
+                    'code' => $message->deliveryGroup->code,
+                    'name' => $message->deliveryGroup->name,
+                    'enabled' => $message->deliveryGroup->enabled,
+                ],
+                'environment' => $message->environment->value,
+                'message_type' => $message->message_type->value,
+                'priority' => $message->priority->value,
+                'content' => $message->content,
+                'status' => $message->status->value,
+                'scheduled_at' => $message->scheduled_at,
+                'retention_days' => $message->retention_days,
+                'delete_at' => $message->delete_at,
+                'completed_at' => $message->completed_at,
+                'created_at' => $message->created_at,
+                'updated_at' => $message->updated_at,
+            ],
+        ], 200, [], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * 查詢指定訊息的所有派送任務。
+     *
+     * 依照派送端點及訊息分段順序排序。
+     * 不回傳端點憑證或完整的派送嘗試紀錄。
+     */
+    public function tasks(string $uuid)
+    {
+        $message = Message::query()
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        $tasks = $message->deliveryTasks()
+            ->with([
+                'deliveryEndpoint:id,uuid,provider,environment,code,name',
+            ])
+            ->orderBy('delivery_endpoint_id')
+            ->orderBy('sequence')
+            ->get();
+
+        return response()->json([
+            'data' => $tasks->map(function ($task) {
+                $endpoint = $task->deliveryEndpoint;
+
+                return [
+                    'uuid' => $task->uuid,
+                    'delivery_endpoint' => [
+                        'uuid' => $endpoint->uuid,
+                        'provider' => $endpoint->provider->value,
+                        'environment' => $endpoint->environment->value,
+                        'code' => $endpoint->code,
+                        'name' => $endpoint->name,
+                    ],
+                    'sequence' => $task->sequence,
+                    'total_parts' => $task->total_parts,
+                    'priority' => $task->priority->value,
+                    'status' => $task->status->value,
+                    'attempt_count' => $task->attempt_count,
+                    'max_attempts' => $task->max_attempts,
+                    'next_retry_at' => $task->next_retry_at,
+                    'last_attempt_at' => $task->last_attempt_at,
+                    'sent_at' => $task->sent_at,
+                    'last_http_status' => $task->last_http_status,
+                    'last_error_code' => $task->last_error_code,
+                    'last_error_message' => $task->last_error_message,
+                    'created_at' => $task->created_at,
+                    'updated_at' => $task->updated_at,
+                ];
+            }),
+        ], 200, [], JSON_UNESCAPED_UNICODE);
+    }
 
     /**
      * 批次建立訊息。
@@ -273,7 +460,6 @@ class MessageController extends Controller
             'results' => $results,
         ], 200, [], JSON_UNESCAPED_UNICODE);
     }
-
 
     /**
      * 透過共用 MessageService 建立訊息。

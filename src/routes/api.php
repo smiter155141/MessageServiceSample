@@ -76,6 +76,13 @@ Route::prefix('delivery-endpoints')
         Route::patch('/{uuid}/enable', 'enable');
     });
 
+// 訊息查詢 API。
+Route::prefix('messages')->controller(MessageController::class)->group(function () {
+    Route::get('/', 'index');
+    Route::get('/{uuid}', 'show');
+    Route::get('/{uuid}/tasks', 'tasks');
+});
+
 // 訊息建立 API。
 Route::middleware(MiddlewareAlias::SystemToken->value)->group(function () {
     Route::post('/messages/batch', [MessageController::class, 'batch']);
