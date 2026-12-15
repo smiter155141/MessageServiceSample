@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MiddlewareAlias;
+use App\Http\Controllers\Api\DeliveryEndpointController;
 use App\Http\Controllers\Api\DeliveryGroupController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\SystemController;
@@ -38,6 +39,21 @@ Route::prefix('systems/{uuid}/credentials')
 // Delivery Groups 管理 API。
 Route::prefix('delivery-groups')
     ->controller(DeliveryGroupController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+
+        Route::get('/{uuid}', 'show');
+        Route::put('/{uuid}', 'update');
+        Route::delete('/{uuid}', 'destroy');
+
+        Route::patch('/{uuid}/disable', 'disable');
+        Route::patch('/{uuid}/enable', 'enable');
+    });
+
+// Delivery Endpoints 管理 API。
+Route::prefix('delivery-endpoints')
+    ->controller(DeliveryEndpointController::class)
     ->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
