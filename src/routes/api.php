@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MiddlewareAlias;
+use App\Http\Controllers\Api\DeliveryGroupController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\SystemController;
 use App\Http\Controllers\Api\SystemCredentialController;
@@ -32,6 +33,21 @@ Route::prefix('systems/{uuid}/credentials')
         Route::patch('/{credentialUuid}/enable', 'enable');
 
         Route::post('/{credentialUuid}/regenerate-token', 'regenerateToken');
+    });
+
+// Delivery Groups 管理 API。
+Route::prefix('delivery-groups')
+    ->controller(DeliveryGroupController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+
+        Route::get('/{uuid}', 'show');
+        Route::put('/{uuid}', 'update');
+        Route::delete('/{uuid}', 'destroy');
+
+        Route::patch('/{uuid}/disable', 'disable');
+        Route::patch('/{uuid}/enable', 'enable');
     });
 
 // 訊息建立 API。
