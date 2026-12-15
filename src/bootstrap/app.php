@@ -15,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            MiddlewareAlias::SystemToken->value => \App\Http\Middleware\VerifySystemToken::class,
+            MiddlewareAlias::MessageToken->value => \App\Http\Middleware\VerifyMessageToken::class,
+            MiddlewareAlias::ManagementToken->value => \App\Http\Middleware\VerifyManagementToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

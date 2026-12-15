@@ -221,7 +221,7 @@ class MessageController extends Controller
         // 取得通過 StoreMessageRequest 驗證的資料。
         $data = $request->validated();
 
-        // 取得 VerifySystemToken Middleware 已經驗證過的來源系統。
+        // 取得 VerifyMessageToken Middleware 已經驗證過的來源系統。
         /** @var System $system */
         $system = $request->attributes->get('authenticated_system');
 

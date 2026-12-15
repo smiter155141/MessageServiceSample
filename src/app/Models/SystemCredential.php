@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CredentialTokenType;
 use App\Models\Concerns\HasUuidV7;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,7 @@ class SystemCredential extends Model
     protected $fillable = [
         'system_id',
         'name',
+        'token_type',
         'token_encrypted',
         'notes',
         'expires_at',
@@ -36,6 +38,7 @@ class SystemCredential extends Model
     protected function casts(): array
     {
         return [
+            'token_type' => CredentialTokenType::class,
             'expires_at' => 'datetime',
             'last_used_at' => 'datetime',
             'enabled' => 'boolean',

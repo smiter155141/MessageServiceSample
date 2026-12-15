@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CredentialTokenType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSystemCredentialRequest;
 use App\Http\Requests\UpdateSystemCredentialRequest;
@@ -54,6 +55,8 @@ class SystemCredentialController extends Controller
 
         $credential = $system->credentials()->create([
             'name' => $request->validated('name'),
+            'token_type' => $request->validated('token_type')
+                ?? CredentialTokenType::Message,
             'notes' => $request->validated('notes'),
             'expires_at' => $request->validated('expires_at'),
             'token_encrypted' => Crypt::encryptString($plainToken),
@@ -72,7 +75,7 @@ class SystemCredentialController extends Controller
     /**
      * 修改憑證資料。
      *
-     * 不允許透過此 API 修改 Token。
+     * 不允許透過此 API 修改 Token 類型或 Token。
      */
     public function update(
         UpdateSystemCredentialRequest $request,
@@ -195,6 +198,7 @@ class SystemCredentialController extends Controller
         return [
             'uuid' => $credential->uuid,
             'name' => $credential->name,
+            'token_type' => $credential->token_type->value,
             'notes' => $credential->notes,
             'expires_at' => $credential->expires_at,
             'last_used_at' => $credential->last_used_at,
