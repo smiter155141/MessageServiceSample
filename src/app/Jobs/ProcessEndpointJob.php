@@ -237,7 +237,7 @@ class ProcessEndpointJob implements ShouldQueue
                         }
                     });
 
-                    $this->release(1);
+                    $this->release($this->getLockRetryDelay());
 
                     return;
                 }
@@ -425,5 +425,13 @@ class ProcessEndpointJob implements ShouldQueue
 
             $message->save();
         });
+    }
+
+    /**
+     * 取得鎖失敗時的重試等待秒數。
+     */
+    private function getLockRetryDelay(): int
+    {
+        return min(2 ** ($this->attempts() - 1), 32);
     }
 }
