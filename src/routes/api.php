@@ -2,8 +2,21 @@
 
 use App\Enums\MiddlewareAlias;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\SystemController;
 use Illuminate\Support\Facades\Route;
 
+// Systems 管理 API。
+Route::prefix('systems')->controller(SystemController::class)->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'store');
+    Route::get('/{uuid}', 'show');
+    Route::put('/{uuid}', 'update');
+    Route::delete('/{uuid}', 'destroy');
+    Route::patch('/{uuid}/disable', 'disable');
+    Route::patch('/{uuid}/enable', 'enable');
+});
+
+// 訊息建立 API。
 Route::middleware(MiddlewareAlias::SystemToken->value)->group(function () {
     Route::post('/messages/batch', [MessageController::class, 'batch']);
 });
