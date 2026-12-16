@@ -60,6 +60,9 @@ class DeliveryEndpointConcurrencyService
         // 確保釋放時只會移除自己取得的租約。
         $owner = (string) Str::uuid();
 
+        // 使用 Redis Lua Script，確保清理過期租約、檢查併發名額及建立租約等操作以原子方式執行。
+        // 避免多個 Queue Worker 同時讀取名額時發生 Race Condition，導致超過 Endpoint 的併發限制。
+        // 相較於分開執行多個 PHP Redis 操作，Lua Script 能確保整個流程不會被其他 Redis 命令插入。
         $script = <<<'LUA'
             local key = KEYS[1]
             local leaseSeconds = tonumber(ARGV[1])
