@@ -1,4 +1,3 @@
-
 services:
   # PHP-FPM：執行 Laravel、Artisan 與 Composer。
   php:
@@ -41,6 +40,32 @@ services:
     restart: unless-stopped
     stop_signal: SIGTERM
     stop_grace_period: 75s
+    volumes:
+      - ./src:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mss-network
+
+  # Scheduler：負責執行 Laravel 排程。
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    container_name: mss-scheduler
+    working_dir: /var/www/html
+    command:
+      - php
+      - artisan
+      - schedule:work
+      - --no-interaction
+    restart: unless-stopped
     volumes:
       - ./src:/var/www/html
     depends_on:

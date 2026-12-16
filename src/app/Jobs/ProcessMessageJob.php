@@ -24,7 +24,12 @@ class ProcessMessageJob implements ShouldQueue
     {
         $message = Message::query()
             ->with('deliveryTasks:id,message_id,delivery_endpoint_id')
-            ->findOrFail($this->messageId);
+            ->find($this->messageId);
+
+        // 訊息可能已經被過期清理排程刪除，不需要再分派。
+        if ($message === null) {
+            return;
+        }
 
         $endpointIds = $message->deliveryTasks
             ->pluck('delivery_endpoint_id')

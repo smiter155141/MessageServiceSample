@@ -15,6 +15,7 @@ use App\Services\DeliveryResult;
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -357,6 +358,10 @@ class ProcessEndpointJob implements ShouldQueue
 
             // 更新 Message 整體派送狀態。
             $this->updateMessageStatus($message->id);
+        } catch (ModelNotFoundException) {
+            // 訊息或相關派送資料可能已被過期清理排程刪除。
+            // 不需要重試，交由 finally 釋放所有鎖定資源。
+            return;
         } finally {
             // 釋放 Endpoint 全域併發名額。
             if ($concurrencyOwner !== null) {
