@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CredentialTokenType;
+use App\Enums\SystemEnvironment;
 use App\Models\System;
 use App\Models\SystemCredential;
 use Illuminate\Database\Seeder;
@@ -14,24 +16,41 @@ class SystemCredentialSeeder extends Seeder
      */
     public function run(): void
     {
-        // 查看資料 ./docker/artisan.sh tinker --execute="dump(App\Models\SystemCredential::first()->only(['id', 'uuid', 'system_id', 'name', 'notes', 'expires_at', 'enabled'])); dump(strlen(App\Models\SystemCredential::first()->token_encrypted) > 0); dump(Illuminate\Support\Facades\Crypt::decryptString(App\Models\SystemCredential::first()->token_encrypted));"
-        $system = System::where('code', 'demo')
-            ->where('environment', 'development')
-            ->firstOrFail();
+        $credentials = [
+            [
+                'system_code' => 'demo',
+                'name' => 'Demo Message Credential',
+                'token_type' => CredentialTokenType::Message,
+                'token' => 'msg_demo_local_testing_token',
+                'notes' => 'MSS 內建 Demo Message 測試憑證。',
+            ],
+            [
+                'system_code' => 'demo-management',
+                'name' => 'Demo Management Credential',
+                'token_type' => CredentialTokenType::Management,
+                'token' => 'mgmt_demo_local_testing_token',
+                'notes' => 'MSS 內建 Demo Management 測試憑證。',
+            ],
+        ];
 
-        SystemCredential::firstOrCreate(
-            [
-                'system_id' => $system->id,
-                'name' => 'Demo Credential',
-            ],
-            [
-                'token_encrypted' => Crypt::encryptString(
-                    'msg_demo_local_testing_token'
-                ),
-                'notes' => 'MSS 內建 Demo 測試憑證。',
-                'expires_at' => null,
-                'enabled' => true,
-            ],
-        );
+        foreach ($credentials as $credential) {
+            $system = System::where('code', $credential['system_code'])
+                ->where('environment', SystemEnvironment::Development)
+                ->firstOrFail();
+
+            SystemCredential::firstOrCreate(
+                [
+                    'system_id' => $system->id,
+                    'name' => $credential['name'],
+                ],
+                [
+                    'token_type' => $credential['token_type'],
+                    'token_encrypted' => Crypt::encryptString($credential['token']),
+                    'notes' => $credential['notes'],
+                    'expires_at' => null,
+                    'enabled' => true,
+                ],
+            );
+        }
     }
 }

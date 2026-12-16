@@ -13,17 +13,31 @@ class SystemSeeder extends Seeder
      */
     public function run(): void
     {
-        // 查看資料 ./docker/artisan.sh tinker --execute="dump(App\Models\System::all(['id', 'uuid', 'code', 'name', 'environment', 'is_enabled'])->toArray());"
-        System::firstOrCreate(
+        $systems = [
             [
                 'code' => 'demo',
-                'environment' => SystemEnvironment::Development,
+                'name' => 'Demo System',
+                'description' => 'MSS 內建訊息測試來源系統。',
             ],
             [
-                'name' => 'Demo System',
-                'description' => 'MSS 內建測試來源系統。',
-                'is_enabled' => true,
+                'code' => 'demo-management',
+                'name' => 'Demo Management System',
+                'description' => 'MSS 內建管理測試來源系統。',
             ],
-        );
+        ];
+
+        foreach ($systems as $system) {
+            System::firstOrCreate(
+                [
+                    'code' => $system['code'],
+                    'environment' => SystemEnvironment::Development,
+                ],
+                [
+                    'name' => $system['name'],
+                    'description' => $system['description'],
+                    'is_enabled' => true,
+                ],
+            );
+        }
     }
 }
