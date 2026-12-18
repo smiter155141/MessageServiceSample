@@ -12,6 +12,12 @@ MessagingServiceSample（MSS）是一個以 Laravel 13、PHP 8.5、MySQL 與 Red
 
 專案使用 Docker Compose 管理應用程式環境，包含 PHP-FPM、Nginx、MySQL、Redis、Queue Worker 與 Scheduler，並透過 Redis 管理非同步任務及派送併發控制。
 
+## 文件導覽
+
+| 文件 | 說明 |
+|---|---|
+| [專案提示詞](docs/PROJECT_PROMPT.md) | 專案背景、技術架構、開發原則及 ChatGPT 協作規範 |
+
 ## 1. 專案環境
 
 | 項目 | 設定 |
