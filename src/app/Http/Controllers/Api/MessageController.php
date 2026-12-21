@@ -411,16 +411,19 @@ class MessageController extends Controller
                         $groupUuid,
                     );
 
-                    // 預設失敗群組成功建立訊息。
+                    // 預設失敗群組成功建立訊息，但原始群組仍然是派送失敗。
                     // used_failure_group = true 表示實際使用了 fallback 群組。
-                    $results[] = $this->successResult(
-                        $messageIndex,
-                        $groupUuid,
-                        $failureGroup,
-                        $message,
-                        true,
-                        $failureReason,
-                    );
+                    // success = false 表示原始指定群組無法正常派送。
+                    $results[] = [
+                        'message_index' => $messageIndex,
+                        'requested_group_uuid' => $groupUuid,
+                        'actual_group_uuid' => $failureGroup->uuid,
+                        'success' => false,
+                        'used_failure_group' => true,
+                        'failure_reason' => $failureReason,
+                        'message_uuid' => $message->uuid,
+                        'message_status' => $message->status->value,
+                    ];
                 } catch (ValidationException $exception) {
 
                     // 預設失敗群組也可能無法使用。
