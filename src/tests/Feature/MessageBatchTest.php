@@ -71,7 +71,6 @@ class MessageBatchTest extends TestCase
             'queue_name' => 'test-discord',
             'rate_limit_count' => 1,
             'rate_limit_seconds' => 1,
-            'concurrency_limit' => 1,
             'max_content_length' => 1000,
             'enabled' => true,
         ]);
@@ -281,7 +280,6 @@ class MessageBatchTest extends TestCase
                     'queue_name' => "test-discord-{$suffix}",
                     'rate_limit_count' => 1,
                     'rate_limit_seconds' => 1,
-                    'concurrency_limit' => 1,
                     'max_content_length' => 1000,
                     'enabled' => true,
                 ]);
@@ -388,7 +386,6 @@ class MessageBatchTest extends TestCase
                     'queue_name' => "multiple-groups-discord-{$suffix}",
                     'rate_limit_count' => 1,
                     'rate_limit_seconds' => 1,
-                    'concurrency_limit' => 1,
                     'max_content_length' => 1000,
                     'enabled' => true,
                 ]);
@@ -513,7 +510,6 @@ class MessageBatchTest extends TestCase
             'queue_name' => 'failure-test-normal',
             'rate_limit_count' => 1,
             'rate_limit_seconds' => 1,
-            'concurrency_limit' => 1,
             'max_content_length' => 1000,
             'enabled' => true,
         ]);
@@ -554,7 +550,6 @@ class MessageBatchTest extends TestCase
             'queue_name' => 'failure-test-fallback',
             'rate_limit_count' => 1,
             'rate_limit_seconds' => 1,
-            'concurrency_limit' => 1,
             'max_content_length' => 1000,
             'enabled' => true,
         ]);
