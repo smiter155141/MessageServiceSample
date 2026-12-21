@@ -9,7 +9,6 @@ use App\Models\DeliveryAttempt;
 use App\Models\DeliveryEndpoint;
 use App\Models\DeliveryTask;
 use App\Models\Message;
-use App\Services\DeliveryEndpointConcurrencyService;
 use App\Services\DeliveryProviderManager;
 use App\Services\DeliveryResult;
 use DateTimeInterface;
@@ -28,8 +27,8 @@ use Throwable;
 /**
  * 處理單一訊息在指定派送端點的所有派送任務。
  *
- * 同一端點、同一群組依序派送，
- * 不同群組可以透過 Queue Worker 平行處理。
+ * 同一 Endpoint 的派送任務依序執行，
+ * 並共用該 Endpoint 的頻率限制。
  */
 class ProcessEndpointJob implements ShouldQueue
 {
@@ -48,11 +47,6 @@ class ProcessEndpointJob implements ShouldQueue
      */
     private const JOB_LOCK_SECONDS = 180;
 
-    /**
-     * Redis Semaphore 租約時間。
-     */
-    private const CONCURRENCY_LEASE_SECONDS = 120;
-
     public function __construct(
         public readonly int $messageId,
         public readonly int $deliveryEndpointId,
@@ -61,8 +55,8 @@ class ProcessEndpointJob implements ShouldQueue
     /**
      * 設定 Job 等待期限。
      *
-     * 頻率限制及併發名額不足時，
-     * 允許 Job 反覆 release，不受 --tries=3 限制。
+     * 頻率限制未通過時，
+     * 允許 Job 反覆 release，不受 --tries=7 限制。
      */
     public function retryUntil(): DateTimeInterface
     {
@@ -74,28 +68,23 @@ class ProcessEndpointJob implements ShouldQueue
      */
     public function handle(
         DeliveryProviderManager $providerManager,
-        DeliveryEndpointConcurrencyService $concurrencyService,
     ): void {
-        // 避免同一 Message + Endpoint 被重複處理。
-        $jobLockKey = sprintf(
-            'delivery:job:%d:%d',
-            $this->messageId,
+        // 同一 Endpoint 同時間只能由一個 Job 執行。
+        $endpointLockKey = sprintf(
+            'delivery:endpoint:%d',
             $this->deliveryEndpointId,
         );
 
-        $jobLock = Cache::lock(
-            $jobLockKey,
+        $endpointLock = Cache::lock(
+            $endpointLockKey,
             self::JOB_LOCK_SECONDS,
         );
 
-        if (! $jobLock->get()) {
+        if (! $endpointLock->get()) {
             $this->release(1);
 
             return;
         }
-
-        $groupLock = null;
-        $concurrencyOwner = null;
 
         try {
             $message = Message::query()
@@ -103,37 +92,6 @@ class ProcessEndpointJob implements ShouldQueue
 
             $endpoint = DeliveryEndpoint::query()
                 ->findOrFail($this->deliveryEndpointId);
-
-            // 同一 Endpoint + Group 同時間只能有一個 Job 執行。
-            $groupLockKey = sprintf(
-                'delivery:group:%d:%d',
-                $endpoint->id,
-                $message->delivery_group_id,
-            );
-
-            $groupLock = Cache::lock(
-                $groupLockKey,
-                self::JOB_LOCK_SECONDS,
-            );
-
-            if (! $groupLock->get()) {
-                $this->release(1);
-
-                return;
-            }
-
-            // 取得 Endpoint 全域併發名額。
-            $concurrencyOwner = $concurrencyService->acquire(
-                endpointId: $endpoint->id,
-                concurrencyLimit: $endpoint->concurrency_limit,
-                leaseSeconds: self::CONCURRENCY_LEASE_SECONDS,
-            );
-
-            if ($concurrencyOwner === null) {
-                $this->release(1);
-
-                return;
-            }
 
             $tasks = DeliveryTask::query()
                 ->where('message_id', $message->id)
@@ -206,17 +164,16 @@ class ProcessEndpointJob implements ShouldQueue
                 /** @var DeliveryTaskStatus $originalStatus */
                 $originalStatus = $claim['original_status'];
 
-                // Endpoint + Group 獨立頻率限制。
+                // 同一 Endpoint 的所有 Group 共用頻率限制。
                 $rateLimitKey = sprintf(
-                    'delivery:rate:%d:%d',
+                    'delivery:rate:%d',
                     $endpoint->id,
-                    $message->delivery_group_id,
                 );
 
                 $allowed = RateLimiter::attempt(
                     $rateLimitKey,
                     $endpoint->rate_limit_count,
-                    fn(): bool => true,
+                    fn (): bool => true,
                     $endpoint->rate_limit_seconds,
                 );
 
@@ -360,24 +317,11 @@ class ProcessEndpointJob implements ShouldQueue
             $this->updateMessageStatus($message->id);
         } catch (ModelNotFoundException) {
             // 訊息或相關派送資料可能已被過期清理排程刪除。
-            // 不需要重試，交由 finally 釋放所有鎖定資源。
+            // 不需要重試。
             return;
         } finally {
-            // 釋放 Endpoint 全域併發名額。
-            if ($concurrencyOwner !== null) {
-                $concurrencyService->release(
-                    $this->deliveryEndpointId,
-                    $concurrencyOwner,
-                );
-            }
-
-            // 釋放 Endpoint + Group 互斥鎖。
-            if ($groupLock !== null) {
-                $groupLock->release();
-            }
-
-            // 釋放 Message + Endpoint 重複執行鎖。
-            $jobLock->release();
+            // 釋放 Endpoint 鎖。
+            $endpointLock->release();
         }
     }
 

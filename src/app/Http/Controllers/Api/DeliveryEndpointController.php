@@ -216,7 +216,6 @@ class DeliveryEndpointController extends Controller
             'queue_name' => $endpoint->queue_name,
             'rate_limit_count' => $endpoint->rate_limit_count,
             'rate_limit_seconds' => $endpoint->rate_limit_seconds,
-            'concurrency_limit' => $endpoint->concurrency_limit,
             'max_content_length' => $endpoint->max_content_length,
             'enabled' => $endpoint->enabled,
             'created_at' => $endpoint->created_at,

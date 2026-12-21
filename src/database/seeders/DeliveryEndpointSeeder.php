@@ -57,7 +57,6 @@ class DeliveryEndpointSeeder extends Seeder
                     'queue_name' => $endpoint['queue_name'],
                     'rate_limit_count' => 1,
                     'rate_limit_seconds' => 1,
-                    'concurrency_limit' => 1,
                     'max_content_length' => 1000,
                     'enabled' => true,
                 ],

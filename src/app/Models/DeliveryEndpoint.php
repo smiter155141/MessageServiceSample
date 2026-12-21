@@ -29,7 +29,6 @@ class DeliveryEndpoint extends Model
         'queue_name',
         'rate_limit_count',
         'rate_limit_seconds',
-        'concurrency_limit',
         'max_content_length',
         'enabled',
     ];
@@ -46,7 +45,6 @@ class DeliveryEndpoint extends Model
             'environment' => SystemEnvironment::class,
             'rate_limit_count' => 'integer',
             'rate_limit_seconds' => 'integer',
-            'concurrency_limit' => 'integer',
             'max_content_length' => 'integer',
             'enabled' => 'boolean',
         ];

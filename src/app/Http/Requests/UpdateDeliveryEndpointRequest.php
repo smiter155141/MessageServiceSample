@@ -101,11 +101,6 @@ class UpdateDeliveryEndpointRequest extends FormRequest
                 'integer',
                 'min:1',
             ],
-            'concurrency_limit' => [
-                'sometimes',
-                'integer',
-                'min:1',
-            ],
             'max_content_length' => [
                 'sometimes',
                 'integer',
