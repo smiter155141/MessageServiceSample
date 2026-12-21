@@ -18,6 +18,7 @@ MessagingServiceSample（MSS）是一個以 Laravel 13、PHP 8.5、MySQL 與 Red
 |---|---|
 | [專案提示詞](docs/PROJECT_PROMPT.md) | 專案背景、技術架構、開發原則及 ChatGPT 協作規範 |
 | [簡易功能測試指南](docs/TESTING.md) | 從環境設定、資料庫初始化到 Discord 與 LINE 訊息派送測試 |
+| [PHPUnit 自動化測試指南](docs/PHPUNIT.md) | PHPUnit 測試環境、執行指令、測試語法及各測試檔案用途 |
 
 ## 1. 專案環境
 
