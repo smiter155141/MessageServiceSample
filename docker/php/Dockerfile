@@ -1,5 +1,5 @@
 
-FROM php:8.5-fpm-trixie
+FROM php:8.5.14-fpm-trixie
 
 ARG UID=1000
 ARG GID=1000
