@@ -11,7 +11,52 @@
 | API 文件介面 | http://localhost:8084/docs/api | 互動式 API 文件，可查看 API 端點、參數、驗證方式及回應格式 |
 | OpenAPI JSON | http://localhost:8084/docs/api.json | OpenAPI JSON 規格，可供其他 API 文件工具或程式使用 |
 
-## 2. 文件存取權限
+## 2. Scramble Artisan 指令
+
+本專案透過 Docker 執行 Laravel Artisan 指令，使用 `./docker/artisan.sh` 操作 Scramble。
+
+| 指令 | 說明 |
+|---|---|
+| `scramble:analyze` | 分析 API 路由並產生 OpenAPI 操作資訊 |
+| `scramble:cache` | 快取產生的 API 文件 |
+| `scramble:clear` | 清除已快取的 API 文件 |
+| `scramble:export` | 匯出 OpenAPI JSON 文件 |
+
+### 分析 API 路由
+
+```bash
+./docker/artisan.sh scramble:analyze
+```
+
+檢查 Scramble 是否能正確分析 API 路由及產生 OpenAPI 操作資訊。
+
+### 快取 API 文件
+
+```bash
+./docker/artisan.sh scramble:cache
+```
+
+快取 API 文件，減少後續產生文件時的分析工作。
+
+### 清除 API 文件快取
+
+```bash
+./docker/artisan.sh scramble:clear
+```
+
+清除 Scramble 已建立的 API 文件快取。
+
+### 匯出 OpenAPI JSON
+
+```bash
+./docker/artisan.sh scramble:export
+```
+
+將 OpenAPI 規格匯出為 JSON 文件，產生的檔案位於 `src/api.json`。
+
+此檔案為自動產生的文件，已加入 `.gitignore`，不納入版本控制。
+
+## 3. 文件存取權限
 
 Scramble 預設僅允許 `local` 環境存取 API 文件，其他環境預設不開放。
 
@@ -26,7 +71,7 @@ Scramble 預設僅允許 `local` 環境存取 API 文件，其他環境預設不
 
 因此，正式環境預設不會公開 API 文件，避免對外揭露 API 路徑、參數、資料結構及驗證資訊。
 
-## 3. API 驗證方式
+## 4. API 驗證方式
 
 本專案使用 HTTP Bearer Token 驗證，並依照 API 用途區分兩種 Token。
 
@@ -43,7 +88,7 @@ Scramble 預設僅允許 `local` 環境存取 API 文件，其他環境預設不
 
 `POST /api/messages/batch` 使用 Message Token 驗證，請求 Body 必須提供 `system_uuid`，用來識別提交訊息的來源系統。
 
-## 4. API 回應與錯誤狀態
+## 5. API 回應與錯誤狀態
 
 API 文件會列出各端點的請求參數、驗證規則及回應格式。
 
@@ -63,7 +108,7 @@ Token 驗證相關錯誤狀態：
 }
 ```
 
-## 5. 相關資源
+## 6. 相關資源
 
 - [Scramble 官方文件](https://scramble.dedoc.co/)
 - [OpenAPI Specification](https://spec.openapis.org/oas/latest.html)
