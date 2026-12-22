@@ -67,10 +67,15 @@ class StoreDeliveryEndpointRequest extends FormRequest
                 'nullable',
                 'string',
             ],
-            'credentials' => [
-                'required',
-                'array:' . implode(',', $credentialFields),
-            ],
+            'credentials' => $credentialFields
+                ? [
+                    'required',
+                    'array:' . implode(',', $credentialFields),
+                ]
+                : [
+                    'required',
+                    'array',
+                ],
             ...collect($credentialFields)->mapWithKeys(
                 fn(string $field): array => [
                     "credentials.{$field}" => [

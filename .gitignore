@@ -9,3 +9,5 @@
 Thumbs.db
 .vscode/
 .idea/
+# Scramble 自動產生的 API 文件。
+/src/api.json
