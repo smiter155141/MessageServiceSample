@@ -8,8 +8,8 @@ namespace App\Enums;
 enum MiddlewareAlias: string
 {
     // 僅允許建立訊息的 Token。
-    case MessageToken = 'message.token';
+    case Message = 'message';
 
     // 用於驗證管理前端身分及存取管理 API。
-    case ManagementToken = 'management.token';
+    case Management = 'management';
 }

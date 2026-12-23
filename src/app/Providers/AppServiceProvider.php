@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\MiddlewareAlias;
 use App\Support\Scramble\ProviderCredentialsType;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -11,6 +12,10 @@ use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Types\BooleanType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
+use LogicException;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,6 +33,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // 設定訊息建立 API 的請求頻率限制。
+        RateLimiter::for(MiddlewareAlias::Message->value, function (Request $request) {
+            $system = $request->attributes->get('authenticated_system');
+
+            if ($system === null) {
+                throw new LogicException(
+                    'Rate Limiter 必須在 Message Token 驗證後執行。'
+                );
+            }
+
+            return [
+                // 每個來源系統每秒最多 10 次。
+                Limit::perSecond(10)->by($system->uuid),
+
+                // 每個來源系統每分鐘最多 120 次。
+                Limit::perMinute(120)->by($system->uuid),
+            ];
+        });
+
         Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {
             // 修正 Delivery Endpoint 的動態憑證 Schema。
             $schemaName = 'App\\Http\\Requests\\StoreDeliveryEndpointRequest';
@@ -63,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
                     ->as('messageToken')
                     ->setDescription(
                         'POST /messages/batch 使用的 Message Token。'
-                        .' 此 API 另外需要提供 system_uuid。'
+                            . ' 此 API 另外需要提供 system_uuid。'
                     )
             );
 
@@ -107,7 +131,7 @@ class AppServiceProvider extends ServiceProvider
 
                     // 避免覆蓋 Scramble 已經產生的相同狀態碼。
                     $existingCodes = array_map(
-                        fn ($response) => $response->code ?? null,
+                        fn($response) => $response->code ?? null,
                         $operation->responses ?? []
                     );
 

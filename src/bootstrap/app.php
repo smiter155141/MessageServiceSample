@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\MiddlewareAlias;
+use App\Http\Middleware\VerifyMessageToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,9 +17,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            MiddlewareAlias::MessageToken->value => \App\Http\Middleware\VerifyMessageToken::class,
-            MiddlewareAlias::ManagementToken->value => \App\Http\Middleware\VerifyManagementToken::class,
+            MiddlewareAlias::Message->value . '.token' => \App\Http\Middleware\VerifyMessageToken::class,
+            MiddlewareAlias::Management->value . '.token' => \App\Http\Middleware\VerifyManagementToken::class,
         ]);
+
+        // 確保 Message Token 驗證先於 Rate Limiting 執行。
+        $middleware->prependToPriorityList(
+            ThrottleRequests::class,
+            VerifyMessageToken::class
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -17,6 +17,7 @@ MessagingServiceSample（MSS）是一個以 Laravel 13、PHP 8.5、MySQL 與 Red
 | 文件 | 說明 |
 |---|---|
 | [專案提示詞](docs/PROJECT_PROMPT.md) | 專案背景、技術架構、開發原則及 ChatGPT 協作規範 |
+| [API Rate Limiting](docs/API_RATE_LIMITING.md) | API 請求頻率限制規則、計數方式及適用範圍 |
 | [Scramble API 文件指南](docs/SCRAMBLE_API.md) | Scramble API 文件查看方式、環境存取權限、Token 驗證方式及 API 錯誤回應 |
 | [簡易功能測試指南](docs/TESTING.md) | 從環境設定、資料庫初始化到 Discord 與 LINE 訊息派送測試 |
 | [PHPUnit 自動化測試指南](docs/PHPUNIT.md) | PHPUnit 測試環境、執行指令、測試語法及各測試檔案用途 |

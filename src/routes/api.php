@@ -10,7 +10,7 @@ use App\Http\Controllers\Api\SystemCredentialController;
 use Illuminate\Support\Facades\Route;
 
 // 管理 API。
-Route::middleware(MiddlewareAlias::ManagementToken->value)->group(function () {
+Route::middleware(MiddlewareAlias::Management->value . '.token')->group(function () {
 
     // Systems 管理 API。
     Route::prefix('systems')->controller(SystemController::class)->group(function () {
@@ -88,6 +88,9 @@ Route::middleware(MiddlewareAlias::ManagementToken->value)->group(function () {
 });
 
 // 訊息建立 API。
-Route::middleware(MiddlewareAlias::MessageToken->value)->group(function () {
+Route::middleware([
+    MiddlewareAlias::Message->value . '.token',
+    'throttle:' . MiddlewareAlias::Message->value,
+])->group(function () {
     Route::post('/messages/batch', [MessageController::class, 'batch']);
 });

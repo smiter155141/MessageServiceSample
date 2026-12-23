@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\CredentialTokenType;
 use App\Enums\DeliveryTaskStatus;
 use App\Enums\MessageStatus;
+use App\Enums\MiddlewareAlias;
 use App\Enums\SystemEnvironment;
 use App\Jobs\ProcessMessageJob;
 use App\Models\DeliveryEndpoint;
@@ -13,9 +14,12 @@ use App\Models\DeliveryGroupEndpoint;
 use App\Models\Message;
 use App\Models\System;
 use App\Models\SystemCredential;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class MessageBatchTest extends TestCase
@@ -142,7 +146,7 @@ class MessageBatchTest extends TestCase
         // 確認有派發 ProcessMessageJob，但不實際執行。
         Queue::assertPushed(
             ProcessMessageJob::class,
-            fn(ProcessMessageJob $job): bool => $job->messageId === $message->id,
+            fn (ProcessMessageJob $job): bool => $job->messageId === $message->id,
         );
     }
 
@@ -335,7 +339,7 @@ class MessageBatchTest extends TestCase
 
         Queue::assertPushed(
             ProcessMessageJob::class,
-            fn(ProcessMessageJob $job): bool => $job->messageId === $message->id,
+            fn (ProcessMessageJob $job): bool => $job->messageId === $message->id,
         );
     }
 
@@ -411,7 +415,7 @@ class MessageBatchTest extends TestCase
                     [
                         'group_uuids' => $groups
                             ->pluck('group')
-                            ->map(fn(DeliveryGroup $group): string => $group->uuid)
+                            ->map(fn (DeliveryGroup $group): string => $group->uuid)
                             ->all(),
                         'content' => '這是一則多群組 API Feature Test 訊息。',
                     ],
@@ -632,7 +636,6 @@ class MessageBatchTest extends TestCase
         Queue::assertPushed(ProcessMessageJob::class, 2);
     }
 
-
     /**
      * 確認原始群組與 Failure Group 都無法使用時，
      * API 會回報失敗，且不會建立 Message 或 DeliveryTask。
@@ -709,5 +712,105 @@ class MessageBatchTest extends TestCase
 
         // 沒有成功建立 Message，因此不應派送 ProcessMessageJob。
         Queue::assertNothingPushed();
+    }
+
+    /**
+     * 確認 Message API 每個來源系統每秒最多只能呼叫 10 次。
+     */
+    public function test_message_batch_is_rate_limited_to_10_requests_per_second(): void
+    {
+        $token = 'test_rate_limit_token';
+
+        // 建立來源系統。
+        $system = System::create([
+            'code' => 'rate-limit-system',
+            'name' => 'Rate Limit System',
+            'environment' => SystemEnvironment::Development,
+            'is_enabled' => true,
+        ]);
+
+        // 建立 Message Token 憑證。
+        SystemCredential::create([
+            'system_id' => $system->id,
+            'name' => 'Rate Limit Message Credential',
+            'token_type' => CredentialTokenType::Message,
+            'token_encrypted' => Crypt::encryptString($token),
+            'enabled' => true,
+        ]);
+
+        // 測試時只保留每秒 10 次限制，
+        // 避免每分鐘 120 次限制干擾本測試。
+        RateLimiter::for(MiddlewareAlias::Message->value, function (Request $request) {
+            $system = $request->attributes->get('authenticated_system');
+
+            return Limit::perSecond(10)->by($system->uuid);
+        });
+
+        // 前 10 次請求應通過 Rate Limiting Middleware。
+        // 故意不傳入 messages，讓請求在後續 Form Request 驗證時回傳 422。
+        for ($i = 0; $i < 10; $i++) {
+            $this->withToken($token)
+                ->postJson('/api/messages/batch', [
+                    'system_uuid' => $system->uuid,
+                ])
+                ->assertUnprocessable();
+        }
+
+        // 第 11 次請求應被 Rate Limiting Middleware 拒絕。
+        $this->withToken($token)
+            ->postJson('/api/messages/batch', [
+                'system_uuid' => $system->uuid,
+            ])
+            ->assertTooManyRequests();
+    }
+
+    /**
+     * 確認 Message API 每個來源系統每分鐘最多只能呼叫 120 次。
+     */
+    public function test_message_batch_is_rate_limited_to_120_requests_per_minute(): void
+    {
+        $token = 'test_minute_rate_limit_token';
+
+        // 建立來源系統。
+        $system = System::create([
+            'code' => 'minute-rate-limit-system',
+            'name' => 'Minute Rate Limit System',
+            'environment' => SystemEnvironment::Development,
+            'is_enabled' => true,
+        ]);
+
+        // 建立 Message Token 憑證。
+        SystemCredential::create([
+            'system_id' => $system->id,
+            'name' => 'Minute Rate Limit Message Credential',
+            'token_type' => CredentialTokenType::Message,
+            'token_encrypted' => Crypt::encryptString($token),
+            'enabled' => true,
+        ]);
+
+        // 測試時只保留每分鐘 120 次限制，
+        // 避免每秒 10 次限制干擾本測試。
+        RateLimiter::for(MiddlewareAlias::Message->value, function (Request $request) {
+            $system = $request->attributes->get('authenticated_system');
+
+            return Limit::perMinute(120)->by($system->uuid);
+        });
+
+        // 前 120 次請求應通過 Rate Limiting Middleware。
+        // 故意不傳入 messages，讓請求在後續 Form Request 驗證時回傳 422。
+        for ($i = 0; $i < 120; $i++) {
+            $this->withToken($token)
+                ->postJson('/api/messages/batch', [
+                    'system_uuid' => $system->uuid,
+                ])
+                ->assertUnprocessable();
+        }
+
+        // 第 121 次請求應被 Rate Limiting Middleware 拒絕。
+        $this->withToken($token)
+            ->postJson('/api/messages/batch', [
+                'system_uuid' => $system->uuid,
+            ])
+            ->assertTooManyRequests();
     }
 }
