@@ -39,7 +39,6 @@ jobs:
     timeout-minutes: 30
 
     # 提供 Docker Compose 所需的 MySQL 環境變數。
-    # 目前只啟動 PHP 服務，不會真的啟動 MySQL。
     env:
       DB_DATABASE: messaging
       DB_USERNAME: messaging
@@ -58,11 +57,11 @@ jobs:
           cp .env.example .env
           cp src/.env.example src/.env
 
-      # 建置並啟動 PHP 容器。
+      # 建置並啟動 PHP、MySQL 容器。
       # PHPUnit 使用 SQLite 記憶體資料庫，
-      # 因此不需要啟動 MySQL、Redis 等服務。
-      - name: Build and start PHP container
-        run: ./docker/compose.sh up -d --build php
+      # Scramble 則需要連接 MySQL。
+      - name: Build and start containers
+        run: ./docker/compose.sh up -d --build php mysql
 
       # 安裝 Laravel 所需的 Composer 套件。
       # vendor 不會提交到 GitHub，因此 CI 必須自行安裝。
@@ -79,18 +78,37 @@ jobs:
         run: ./docker/lint.sh
 
       # 執行 PHPUnit，自動測試專案功能。
+      # 測試資料庫使用 phpunit.xml 設定的 SQLite 記憶體資料庫。
       - name: Run PHPUnit
         run: ./docker/artisan.sh test
+
+      # 等待 MySQL 完成啟動。
+      - name: Wait for MySQL
+        run: |
+          ./docker/compose.sh exec -T mysql sh -c '
+            for i in $(seq 1 30); do
+              mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent && exit 0
+              sleep 2
+            done
+
+            echo "MySQL 啟動逾時。"
+            exit 1
+          '
+
+      # 建立資料表，讓 Scramble 分析 API 時可以查詢資料庫結構。
+      - name: Run database migrations
+        run: ./docker/artisan.sh migrate --force
 
       # 執行 Scramble 分析，檢查 API 文件是否能正常產生。
       - name: Analyze API documentation
         run: ./docker/artisan.sh scramble:analyze --no-interaction
 
-      # 如果前面的步驟失敗，輸出 PHP 容器日誌，
-      # 協助排查 CI 失敗原因。
-      - name: Show PHP container logs on failure
+      # 如果前面的步驟失敗，輸出 PHP 與 MySQL 容器日誌。
+      - name: Show container logs on failure
         if: failure()
-        run: ./docker/compose.sh logs php
+        run: |
+          ./docker/compose.sh logs php
+          ./docker/compose.sh logs mysql
 
       # 無論 CI 成功或失敗，都關閉並清理 Docker 容器。
       - name: Stop containers
