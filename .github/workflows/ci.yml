@@ -1,0 +1,93 @@
+# GitHub Actions 工作流程名稱。
+# 會顯示在 GitHub Repository 的 Actions 頁面。
+name: CI
+
+# 設定自動觸發 CI 的時機。
+on:
+  # 建立或更新目標為 main 的 Pull Request 時執行。
+  pull_request:
+    branches:
+      - main
+
+  # 有程式碼推送到 main 分支時執行。
+  push:
+    branches:
+      - main
+
+  # 允許從 GitHub Actions 頁面手動觸發。
+  workflow_dispatch:
+
+# 限制 CI 可以使用的 GitHub 權限。
+permissions:
+  contents: read
+
+# 避免同一個分支的舊 CI 還沒完成，
+# 新的 CI 就開始執行，造成資源浪費。
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 執行 PHP 專案檢查。
+  checks:
+    name: PHP Checks
+
+    # 使用 GitHub 提供的 Ubuntu Runner。
+    runs-on: ubuntu-latest
+
+    # 單次 CI 最長執行時間，避免工作無限等待。
+    timeout-minutes: 30
+
+    # 提供 Docker Compose 所需的 MySQL 環境變數。
+    # 目前只啟動 PHP 服務，不會真的啟動 MySQL。
+    env:
+      DB_DATABASE: messaging
+      DB_USERNAME: messaging
+      DB_PASSWORD: messaging
+      DB_ROOT_PASSWORD: root
+
+    steps:
+      # 取得 GitHub Repository 的程式碼。
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 建立 CI 專用環境檔。
+      # 使用範例設定，不需要取得本機的 .env。
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          cp src/.env.example src/.env
+
+      # 建置並啟動 PHP 容器。
+      # PHPUnit 使用 SQLite 記憶體資料庫，
+      # 因此不需要啟動 MySQL、Redis 等服務。
+      - name: Build and start PHP container
+        run: ./docker/compose.sh up -d --build php
+
+      # 安裝 Laravel 所需的 Composer 套件。
+      # vendor 不會提交到 GitHub，因此 CI 必須自行安裝。
+      - name: Install Composer dependencies
+        run: ./docker/composer.sh install --no-interaction --prefer-dist --no-progress
+
+      # 檢查專案 PHP 檔案是否有語法錯誤。
+      - name: PHP syntax check
+        run: ./docker/lint.sh
+
+      # 執行 PHPUnit，自動測試專案功能。
+      - name: Run PHPUnit
+        run: ./docker/artisan.sh test --no-interaction
+
+      # 執行 Scramble 分析，檢查 API 文件是否能正常產生。
+      - name: Analyze API documentation
+        run: ./docker/artisan.sh scramble:analyze --no-interaction
+
+      # 如果前面的步驟失敗，輸出 PHP 容器日誌，
+      # 協助排查 CI 失敗原因。
+      - name: Show PHP container logs on failure
+        if: failure()
+        run: ./docker/compose.sh logs php
+
+      # 無論 CI 成功或失敗，都關閉並清理 Docker 容器。
+      - name: Stop containers
+        if: always()
+        run: ./docker/compose.sh down
