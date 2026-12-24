@@ -48,7 +48,7 @@ jobs:
     steps:
       # 取得 GitHub Repository 的程式碼。
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # 建立 CI 專用環境檔。
       # 使用範例設定，不需要取得本機的 .env。
