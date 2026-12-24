@@ -75,7 +75,7 @@ jobs:
 
       # 執行 PHPUnit，自動測試專案功能。
       - name: Run PHPUnit
-        run: ./docker/artisan.sh test --no-interaction
+        run: ./docker/artisan.sh test
 
       # 執行 Scramble 分析，檢查 API 文件是否能正常產生。
       - name: Analyze API documentation
