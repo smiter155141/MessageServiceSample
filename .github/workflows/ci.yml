@@ -58,11 +58,6 @@ jobs:
           cp .env.example .env
           cp src/.env.example src/.env
 
-      # 產生 CI 專用的 Laravel 加密金鑰。
-      # 每次 CI 都會產生新的臨時金鑰，不使用正式環境金鑰。
-      - name: Generate application key
-        run: ./docker/artisan.sh key:generate --force
-
       # 建置並啟動 PHP 容器。
       # PHPUnit 使用 SQLite 記憶體資料庫，
       # 因此不需要啟動 MySQL、Redis 等服務。
@@ -73,6 +68,11 @@ jobs:
       # vendor 不會提交到 GitHub，因此 CI 必須自行安裝。
       - name: Install Composer dependencies
         run: ./docker/composer.sh install --no-interaction --prefer-dist --no-progress
+
+      # 產生 CI 專用的 Laravel 加密金鑰。
+      # 每次 CI 都會產生新的臨時金鑰，不使用正式環境金鑰。
+      - name: Generate application key
+        run: ./docker/artisan.sh key:generate --force
 
       # 檢查專案 PHP 檔案是否有語法錯誤。
       - name: PHP syntax check
